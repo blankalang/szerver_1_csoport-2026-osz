@@ -259,7 +259,7 @@ php artisan install:api
 Telepíti a Lighthouse GraphQL csomagot és annak függőségeit:
 
 ```sh
-php composer require nuwave/lighthouse 
+composer require nuwave/lighthouse 
 ```
 Létrehozza a projekt graphql/schema.graphql fájlát:
 
@@ -270,7 +270,7 @@ php artisan vendor:publish --tag=lighthouse-schema
 Telepíti  a GraphiQL felületet a GrapQL API teszteléshez:
 
 ```sh
-php composer require mll-lab/laravel-graphiql  
+composer require mll-lab/laravel-graphiql  
 ```
 GraphQL lekérdezéshez (query) tartozó resolver fájlt generál:
 
