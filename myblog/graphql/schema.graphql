@@ -1,11 +1,44 @@
 "A datetime string with format `Y-m-d H:i:s`, e.g. `2018-05-23 13:43:32`."
 scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+# A GraphQL-séma definiálja az API-n keresztül elérhető
+# típusokat, mezőket, lekérdezéseket és mutációkat.
+# A GraphQL-sémát a graphql/schema.graphql fájlban
+# definiáljuk. A Lighthouse beépített direktívái
+# segítségével számos lekérdezés és mutáció saját
+# resolver megírása nélkül is megvalósítható.
+
+# A GraphQL-sémában a # jellel kezdődő sorok
+# megjegyzések. A """ vagy " jelekkel körülvett
+# dokumentációs leírások a típusok, mezők és
+# argumentumok dokumentálására szolgálnak,
+# és a GraphiQL dokumentációjában is megjelennek.
+
+# A ! azt jelenti, hogy az adott érték nem lehet null.
+# Kimeneti mező esetében ez nem jelenti azt,
+# hogy a kliensnek kötelező lekérdeznie a mezőt.
+# Bemeneti argumentum esetében, ha nincs alapértelmezett
+# értéke, az argumentum megadása kötelező.
+
+# A Query típus a GraphQL sémában a lekérdezések gyökérpontját jelenti, és meghatározza, hogy milyen lekérdezések érhetők el az API-n keresztül. A Query típusban definiált mezők a lekérdezések nevei, és a mezők típusa határozza meg, hogy milyen típusú adatot ad vissza a lekérdezés. A Query típusban definiált mezők paramétereket is elfogadhatnak, amelyek segítségével szűrhetjük vagy módosíthatjuk a lekérdezés eredményét.
+# A @eq direktíva azt jelenti, hogy a mező értékét egyenlőség szerint kell összehasonlítani az adatbázisban tárolt értékkel.
+# A @rules direktíva azt jelenti, hogy a mező értékére vonatkozóan érvényesítési szabályokat kell alkalmazni. A prohibits szabály azt jelenti, hogy a mező értéke nem lehet megadva, ha egy másik mező értéke meg van adva. A required_without szabály azt jelenti, hogy a mező értéke kötelező, ha egy másik mező értéke nincs megadva. Az email szabály azt jelenti, hogy a mező értékének érvényes email címnek kell lennie.
+# Az @find direktíva egyetlen Eloquent modellpéldányt
+# keres az adatbázisban a megadott szűrési feltételek
+# alapján.
+# Az @paginate direktíva lapozható lekérdezést hoz létre.
+# A Lighthouse automatikusan generál egy UserPaginator
+# típust, amelynek data mezője az aktuális oldal
+# felhasználóit, paginatorInfo mezője pedig a lapozási
+# információkat tartalmazza.
+# A defaultCount: 10 az alapértelmezett oldalméret.
+
 
 "Indicates what fields are available at the top level of a query operation."
 type Query {
     "Find a single user by an identifying attribute."
     user(
       "Search by primary key."
+      # Megjegyzés
       id: ID @eq @rules(apply: ["prohibits:email", "required_without:email"])
 
       "Search by email address."
@@ -17,9 +50,42 @@ type Query {
       "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
       name: String @where(operator: "like")
     ): [User!]! @paginate(defaultCount: 10)
+# A square mező egy lekérdezés, amely egy szám négyzetét adja vissza. A mező paramétere egy kötelező lebegőpontos szám, és a mező visszatérési értéke is egy lebegőpontos szám.
+    square(x:Float!):Float!
+  # A stats mező egy gyökérszintű lekérdezés,
+# amelynek visszatérési típusa Stats.
+# A Stats típus definiálja a visszaadható statisztikai
+# adatokat és azok típusait.
+# A Stats.php a Query.stats mezőhöz tartozó resolver,
+# amelyet a php artisan lighthouse:query paranccsal
+# generálunk, majd megírjuk benne a statisztikai
+# adatok kiszámításának logikáját.
+# A resolver által visszaadott adatoknak meg kell
+# felelniük a Stats típus definíciójának.
+    stats: Stats!
+  # A posts mező az összes bejegyzést adja vissza
+# Post típusú objektumok listájaként.
+# Az @all direktíva saját resolver megírása nélkül
+# lekéri a megfelelő Eloquent modell összes rekordját.
+# A [Post!]! egy Post objektumokból álló lista.
+# A belső ! azt jelenti, hogy a lista elemei
+# nem lehetnek null értékűek.
+# A külső ! azt jelenti, hogy maga a lista
+# nem lehet null. Az üres lista megengedett.
+    posts: [Post!]! @all
+    # A post mező egy lekérdezés, amely egy adott bejegyzést ad vissza azonosító alapján. A mező paramétere egy kötelező azonosító, és a mező visszatérési értéke egy Post típusú objektum. A @find direktíva azt jelenti, hogy a mező értékét az adatbázisban tárolt érték alapján kell keresni.
+    post(id: ID! @eq): Post @find
+
+}
+
+type Stats{
+    postCount:Int!
+    publicPostCount: Int!
+    postPerCategory: Float!
 }
 
 "Account of a person who uses this application."
+#A type User abban különbözik a type Query-ben szereplő usertől, hogy a type User egy objektum típus, amely a felhasználó adatait tartalmazza, míg a type Query-ben szereplő user egy lekérdezés, amely egy adott felhasználót keres az adatbázisban. A type User mezői a felhasználó adatait reprezentálják, míg a type Query mezői a lekérdezés paramétereit és visszatérési értékét határozzák meg.
 type User {
     "Unique primary key."
     id: ID!
@@ -38,4 +104,83 @@ type User {
 
     "When the account was last updated."
     updated_at: DateTime!
+    #Az első ! azt jelenti, hogy a mező kötelező, azaz nem lehet null értékű. A második ! azt jelenti, hogy a mező egy tömb, amelynek elemei kötelezőek, azaz nem lehetnek null értékűek.
+    posts: [Post!]!
+}
+type Post{
+    id: ID!
+    title: String!
+    content: String!
+    is_public: Boolean!
+    author_id: ID!
+    created_at: DateTime!
+    updated_at: DateTime!
+    #Azért kell a Post típusban definiálni az author mezőt, mert a GraphQL sémában minden mezőnek és típusnak definiálva kell lennie, hogy a lekérdezések és mutációk működjenek. Az author mező lehetővé teszi a felhasználók számára, hogy lekérdezzék a bejegyzés szerzőjének adatait az API-n keresztül. Az author mező visszatérési értéke egy User típusú objektum, amely a bejegyzés szerzőjének adatait tartalmazza.
+    author:User!
+    categories: [Category!]!
+# A length a Post típus számított mezője,
+# amely a bejegyzés tartalmának karakterekben
+# mért hosszát adja vissza.
+# Értékét a Length.php field resolver állítja elő
+# a lekérdezés végrehajtásakor.
+    length: Int!
+
+}
+type Category{
+    id: ID!
+    name: String!
+    color: String!
+    created_at: DateTime!
+     updated_at: DateTime!
+     # A posts a Category típus mezője, amely az adott
+# kategóriához tartozó bejegyzéseket adja vissza
+# Post objektumok listájaként.
+       posts: [Post!]!
+}
+
+# A CreatePostInput típus egy bemeneti típus, amely a bejegyzés létrehozásához szükséges adatokat tartalmazza. A CreatePostInput típus mezői a bejegyzés címét, tartalmát, szerzőjének azonosítóját és a nyilvánosságát reprezentálják. A CreatePostInput típus mezői érvényesítési szabályokkal vannak ellátva, amelyek biztosítják, hogy a bejegyzés létrehozásához szükséges adatok helyesek legyenek. Ebben a megoldásban a CreatePost1.php-re már nincs szükség.
+input CreatePostInput{
+    # Első megoldás a posztgenerálásra. Az első megoldás célja, hogy megmutassuk, hogyan lehet a saját resolverben megírni a validációt és az adatbázis-műveletet.
+
+    # title: String! @rules(apply: ["required", "string"])
+    # content: String! @rules(apply: ["required", "string"])
+    # author_id: ID! @rules(apply: ["integer", "exists:users,id"])
+    # is_public: Boolean! @rules(apply: ["boolean"])
+
+    # Második megoldás a posztgenerálásra. A második megoldás célja, hogy megmutassuk, hogyan lehet a Lighthouse beépített direktíváival kiváltani a saját resolverben megírt validációt és adatbázis-műveletet.
+
+    title: String! @rules(apply: ["required", "string", "min:1"])
+    content: String! @rules(apply: ["required", "string"])
+    author_id: ID! @rules(apply: ["required", "integer", "exists:users,id"])
+    is_public: Boolean! @rules(apply: ["required", "boolean"])
+
+}
+
+# A Mutation típus a GraphQL adatmódosító
+# műveleteinek gyökértípusa.
+# Meghatározza az elérhető mutációkat,
+# azok bemeneti argumentumait és visszatérési típusait.
+
+# Első megoldás a posztgenerálásra
+# A createPost1 mutáció létrehoz egy új bejegyzést az adatbázisban a megadott adatok alapján. A mutáció paraméterei a bejegyzés címét, tartalmát, szerzőjének azonosítóját és a nyilvánosságát reprezentálják. A mutáció visszatérési értéke egy Post típusú objektum, amely a létrehozott bejegyzés adatait tartalmazza.
+
+type Mutation {
+    # Első megoldás a posztgenerálásra
+   # createPost1(
+#     title: String!
+#     content: String!
+#     author_id: ID!
+#     is_public: Boolean!
+# ): Post
+
+# Második megoldás a posztgenerálásra
+
+# Az @spread direktíva az input objektum mezőit
+# kiteríti az argumentumok közé.
+# Az @create direktíva a validált argumentumok
+# alapján létrehozza az új Post rekordot,
+# és visszaadja a létrehozott modellpéldányt.
+# Ebben a megoldásban nincs szükség saját resolverre.
+
+createPost1(input: CreatePostInput! @spread): Post @create
 }
